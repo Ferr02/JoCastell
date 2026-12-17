@@ -1,0 +1,14 @@
+body { font-family: system-ui, sans-serif; background: #1d1f27; color: #eee; text-align: center; }
+input, button { font: inherit; margin: 3px; padding: 5px 10px; border: 0; border-radius: 5px; }
+button { cursor: pointer; }
+ul, ol { list-style-position: inside; padding: 0; }
+.board { display: grid; justify-content: center; gap: 3px;
+  grid-template-columns: repeat(11, min(8vw, 46px)); grid-auto-rows: min(8vw, 46px); }
+.cell { background: #343846; border-radius: 5px; display: flex; align-items: center; justify-content: center; }
+.home1 { border-bottom: 4px solid #4dabf7; }
+.home2 { border-top: 4px solid #ff6b6b; }
+.troop { width: 70%; height: 70%; border-radius: 50%; }
+.p1 { background: #4dabf7; }
+.p2 { background: #ff6b6b; }
+.arrow { margin: 0; padding: 0; background: #262a36; color: #ccc; }
+.arrow:disabled { opacity: .25; cursor: default; }
