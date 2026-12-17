@@ -2,11 +2,39 @@
 
 Joc per a dos jugadors en temps real. Frontend en JavaScript pur, backend en Supabase.
 
-## Posada en marxa
+## Com està connectat
+```
+GitHub ──push──▶ Vercel ──serveix la web──▶ Navegador
+                                              │  ▲
+                                fetch (HTTP)  │  │  WebSocket (Realtime)
+                                              ▼  │
+                                           Supabase
+```
+- **GitHub** guarda el codi.
+- **Vercel** compila el projecte amb Vite i publica la web. Només servix fitxers estàtics.
+- **Supabase** fa de servidor: usuaris, base de dades Postgres, regles del joc en SQL i avisos en temps real.
+
+## Supabase
+1. Crea un projecte en [supabase.com](https://supabase.com).
+2. En *SQL Editor*, executa sencer `supabase/schema.sql`. Crea les taules, els permisos i les funcions del joc.
+3. En *Project Settings → API* copia l'URL del projecte i la clau *publishable*. És pública a propòsit:
+   la seguretat la fan els permisos de la base de dades, no la clau.
+
+Si la base de dades es va crear abans dels torns, executa `schema.sql` des de
+`create or replace function public.make_move` fins al final i després `supabase/migrations_torns.sql`.
+
+## Posada en marxa en local
 1. `npm install`
-2. Copia `.env.example` com `.env.local` i posa-hi l'URL i la clau publishable.
+2. Copia `.env.example` com `.env.local` i posa-hi l'URL i la clau publishable. Este fitxer no es puja a GitHub.
 3. `npm run dev` i obri l'adreça que t'indica.
-4. `npm test` executa els tests amb cobertura.
+4. `npm test` executa els tests amb cobertura. També s'executen sols abans de cada commit (`.githooks`).
+
+## Vercel
+1. En [vercel.com](https://vercel.com), *Add New → Project* i importa este repositori de GitHub.
+   Vercel detecta Vite: compila amb `vite build` i publica la carpeta `dist`.
+2. En *Settings → Environment Variables* afig `VITE_SUPABASE_URL` i `VITE_SUPABASE_KEY`, amb els mateixos valors que `.env.local`.
+3. Cada `git push` a `main` torna a desplegar la web automàticament.
+   Els canvis en `schema.sql` no: s'han d'executar a mà en Supabase.
 
 ## Regles
 - Tauler de 9x9. El blau connecta des de baix i el roig des de dalt: tots dos unixen les mateixes vores.
