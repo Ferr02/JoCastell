@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createBoard, entryToMove, launch, isConnected, winnerOf } from '../src/rules.js';
+import { createBoard, entryToMove, launch, isConnected, winnerOf, turnOf } from '../src/rules.js';
 
 describe('llançaments', () => {
   it('té les quatre vores', () => {
@@ -52,5 +52,11 @@ describe('victòria', () => {
     expect(winnerOf(board, 2)).toBe(2);
     expect(winnerOf(column(1, 0), 2)).toBe(1);
     expect(winnerOf(createBoard(), 1)).toBeNull();
+  });
+});
+
+describe('torns', () => {
+  it('comença el blau i van alternant', () => {
+    expect([0, 1, 2, 3].map(turnOf)).toEqual([1, 2, 1, 2]);
   });
 });

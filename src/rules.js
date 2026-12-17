@@ -49,6 +49,9 @@ export function isConnected(board, player) {
   return false;
 }
 
+// Torns alterns: el blau (1) fa les jugades parelles i el roig (2) les senars
+export const turnOf = seq => (seq % 2) + 1;
+
 // Si els dos queden connectats alhora, guanya qui ha mogut
 export const winnerOf = (board, mover) =>
   [mover, 3 - mover].find(player => isConnected(board, player)) ?? null;

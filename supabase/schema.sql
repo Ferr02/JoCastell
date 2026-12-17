@@ -13,9 +13,7 @@ create table public.games (
   player2 uuid references public.profiles,            -- roig (2)
   status text not null default 'waiting' check (status in ('waiting','playing','finished')),
   winner uuid references public.profiles,
-  seq int not null default 0,                          -- número de l'última jugada
-  ready1 timestamptz not null default now(),           -- quan pot tornar a llançar cadascú
-  ready2 timestamptz not null default now(),
+  seq int not null default 0,                          -- número de l'última jugada; torn = seq % 2 + 1
   created_at timestamptz not null default now()
 );
 -- cada usuari només pot tindre una partida esperant
@@ -102,7 +100,7 @@ begin
 end $$;
 
 -- p_entry: 0-8 des de dalt, 9-17 des de baix, 18-26 des de l'esquerra, 27-35 des de la dreta
-create function public.make_move(p_game uuid, p_entry int) returns jsonb
+create or replace function public.make_move(p_game uuid, p_entry int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   g public.games;
@@ -116,9 +114,8 @@ begin
   if g.status is distinct from 'playing' then raise exception 'la partida no està en joc'; end if;
   me := case auth.uid() when g.player1 then 1 when g.player2 then 2 end;
   if me is null then raise exception 'no eres jugador'; end if;
-  if clock_timestamp() < (case me when 1 then g.ready1 else g.ready2 end) then
-    raise exception 'encara estàs recarregant';
-  end if;
+  -- torns alterns: el blau mou quan seq és parell i el roig quan és senar
+  if me <> g.seq % 2 + 1 then raise exception 'no és el teu torn'; end if;
   if p_entry is null or p_entry not between 0 and 35 then raise exception 'entrada no vàlida'; end if;
 
   select array_agg(owner order by idx) into b from public.cells where game_id = p_game;
@@ -158,8 +155,6 @@ begin
 
   update public.games set
     seq = g.seq + 1,
-    ready1 = case when me = 1 then clock_timestamp() + interval '1.5 seconds' else ready1 end,
-    ready2 = case when me = 2 then clock_timestamp() + interval '1.5 seconds' else ready2 end,
     status = case when winner_n is not null or 0 <> all(b) then 'finished' else status end,
     winner = case winner_n when 1 then g.player1 when 2 then g.player2 end
   where id = p_game

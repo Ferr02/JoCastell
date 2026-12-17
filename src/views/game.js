@@ -1,8 +1,6 @@
 import { h } from '../dom.js';
-import { SIZE, launch } from '../rules.js';
+import { SIZE, launch, turnOf } from '../rules.js';
 import { fromServer, applyMove } from '../sync.js';
-
-const COOLDOWN = 1500;
 
 export function gameView({ root, api, go, listen, id }) {
   const me = api.session().user.id;
@@ -13,7 +11,8 @@ export function gameView({ root, api, go, listen, id }) {
   back.onclick = () => go('#/');
   root.append(back, title, message, grid);
 
-  let state, player = 0, readyAt = 0;
+  // sending: ja hem enviat una jugada i esperem la resposta (evita el doble clic)
+  let state, player = 0, sending = false;
 
   // graella d'11x11: el tauler i una vora de fletxes, numerades com en rules.js
   const cells = [], arrows = [];
@@ -38,9 +37,12 @@ export function gameView({ root, api, go, listen, id }) {
       cell.className = 'cell' + (r === SIZE - 1 ? ' home1' : '') + (r === 0 ? ' home2' : '');
       cell.replaceChildren(...(owner ? [h('div', { className: `troop p${owner}` })] : []));
     }
-    const playing = state.status === 'playing' && player && Date.now() >= readyAt;
+    const myTurn = state.status === 'playing' && player && turnOf(state.seq) === player;
+    const playing = myTurn && !sending;
     for (const { arrow, entry } of arrows) arrow.disabled = !playing || !launch(state.board, entry, player);
-    if (state.status === 'waiting') message.textContent = 'Esperant contrincant...';
+    if (state.status === 'playing' && player) message.textContent = myTurn ? 'Et toca!' : 'Torn del contrincant...';
+    else if (state.status === 'playing') message.textContent = `Torn del ${turnOf(state.seq) === 1 ? 'blau' : 'roig'}.`;
+    else if (state.status === 'waiting') message.textContent = 'Esperant contrincant...';
     else if (state.status === 'finished') {
       message.textContent = !state.winner ? 'Empat.' : state.winner === me ? 'Has guanyat! 🎉' : 'Has perdut.';
     }
@@ -54,7 +56,6 @@ export function gameView({ root, api, go, listen, id }) {
     title.textContent = `${game.p1.username} contra ${game.p2?.username ?? '?'} · Eres ${color}`;
     const loaded = fromServer(game, rows);
     if (!state || loaded.seq >= state.seq) state = loaded;
-    if (state.status === 'playing') message.textContent = 'Endavant!';
     render();
   }
   const reload = () => load().catch(error => { message.textContent = error.message; });
@@ -68,13 +69,16 @@ export function gameView({ root, api, go, listen, id }) {
   }
 
   async function move(entry) {
-    readyAt = Date.now() + COOLDOWN;
+    if (sending) return;
+    sending = true;
     render();
-    setTimeout(render, COOLDOWN + 20);
     try {
-      receive(await api.makeMove(id, entry));
-      message.textContent = state.status === 'playing' ? 'Endavant!' : message.textContent;
+      const data = await api.makeMove(id, entry);
+      sending = false;
+      receive(data);
     } catch (error) {
+      sending = false;
+      render();
       message.textContent = error.message;
     }
   }
