@@ -14,6 +14,10 @@ create table public.games (
   status text not null default 'waiting' check (status in ('waiting','playing','finished')),
   winner uuid references public.profiles,
   seq int not null default 0,                          -- número de l'última jugada; torn = seq % 2 + 1
+  clock1 int not null default 60000,                   -- ms que li queden a cadascú en començar el torn
+  clock2 int not null default 60000,
+  turn_started timestamptz not null default now(),     -- quan ha començat el torn actual
+  timeout boolean not null default false,              -- la partida s'ha acabat per temps
   created_at timestamptz not null default now()
 );
 -- cada usuari només pot tindre una partida esperant
@@ -49,7 +53,7 @@ create trigger on_auth_user_created after insert on auth.users
   for each row execute function public.handle_new_user();
 
 -- ===== CREAR I UNIR-SE =====
-create function public.create_game() returns uuid
+create or replace function public.create_game() returns uuid
 language plpgsql security definer set search_path = '' as $$
 declare v_id uuid;
 begin
@@ -60,11 +64,11 @@ begin
   return v_id;
 end $$;
 
-create function public.join_game(p_game uuid) returns void
+create or replace function public.join_game(p_game uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'no autenticat'; end if;
-  update public.games set player2 = auth.uid(), status = 'playing'
+  update public.games set player2 = auth.uid(), status = 'playing', turn_started = clock_timestamp()
    where id = p_game and status = 'waiting' and player1 <> auth.uid();
   if not found then raise exception 'partida no disponible'; end if;
   perform realtime.send(jsonb_build_object('game', p_game), 'start', 'game:' || p_game, false);
@@ -73,7 +77,7 @@ end $$;
 
 -- ===== REGLES =====
 -- Hi ha cadena (sense diagonals) de la fila de baix a la de dalt?  b[idx + 1]
-create function public.connected(b smallint[], p int) returns boolean
+create or replace function public.connected(b smallint[], p int) returns boolean
 language plpgsql immutable set search_path = '' as $$
 declare
   seen boolean[] := array_fill(false, array[81]);
@@ -99,12 +103,54 @@ begin
   return false;
 end $$;
 
+-- ===== RELLOTGE =====
+-- 1 minut per jugador, +1 s per jugada. Si tardes menys d'1 s, al rival se li resta la diferència.
+-- Qui es queda sense temps perd. El temps el compta el servidor, no el navegador.
+
+-- ms que porta el torn actual (el client ho demana en carregar la partida per a no dependre del seu rellotge)
+create or replace function public.clock_elapsed(p_game uuid) returns int
+language sql set search_path = '' as $$
+  select (extract(epoch from clock_timestamp() - turn_started) * 1000)::int from public.games where id = p_game;
+$$;
+
+-- Qualsevol jugador pot avisar que al que li toca se li ha acabat el temps; el servidor ho comprova.
+create or replace function public.claim_timeout(p_game uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare
+  g public.games;
+  turn int; msg jsonb;
+begin
+  select * into g from public.games where id = p_game for update;
+  if g.status is distinct from 'playing' then raise exception 'la partida no està en joc'; end if;
+  turn := g.seq % 2 + 1;
+  if (case turn when 1 then g.clock1 else g.clock2 end)
+     - extract(epoch from clock_timestamp() - g.turn_started) * 1000 > 0 then
+    raise exception 'encara li queda temps';
+  end if;
+
+  update public.games set
+    seq = g.seq + 1,                                   -- perquè els clients vegen un canvi nou
+    clock1 = case when turn = 1 then 0 else clock1 end,
+    clock2 = case when turn = 2 then 0 else clock2 end,
+    status = 'finished', timeout = true,
+    winner = case turn when 1 then g.player2 else g.player1 end
+  where id = p_game
+  returning * into g;
+  update public.profiles set wins = wins + 1 where id = g.winner;
+
+  msg := jsonb_build_object('seq', g.seq, 'cells', null, 'status', g.status, 'winner', g.winner,
+                            'clock1', g.clock1, 'clock2', g.clock2, 'timeout', true);
+  perform realtime.send(msg, 'move', 'game:' || p_game, false);
+  return msg;
+end $$;
+
 -- p_entry: 0-8 des de dalt, 9-17 des de baix, 18-26 des de l'esquerra, 27-35 des de la dreta
 create or replace function public.make_move(p_game uuid, p_entry int) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   g public.games;
   me int; winner_n int;
+  elapsed int; mine int; rival int; rival_out boolean; by_time boolean;
   b smallint[]; old smallint[];
   i int; k int; step int; n int; j int;
   changes jsonb; msg jsonb;
@@ -117,6 +163,16 @@ begin
   -- torns alterns: el blau mou quan seq és parell i el roig quan és senar
   if me <> g.seq % 2 + 1 then raise exception 'no és el teu torn'; end if;
   if p_entry is null or p_entry not between 0 and 35 then raise exception 'entrada no vàlida'; end if;
+
+  -- rellotge: si ja no et quedava temps, la jugada no val i perds per temps
+  elapsed := (extract(epoch from clock_timestamp() - g.turn_started) * 1000)::int;
+  mine  := (case me when 1 then g.clock1 else g.clock2 end) - elapsed;
+  rival :=  case me when 1 then g.clock2 else g.clock1 end;
+  if mine <= 0 then return public.claim_timeout(p_game); end if;
+  mine := mine + 1000;                                         -- +1 s per jugada
+  if elapsed < 1000 then rival := rival - (1000 - elapsed); end if;   -- jugada ràpida: es resta al rival
+  rival_out := rival <= 0;
+  rival := greatest(rival, 0);
 
   select array_agg(owner order by idx) into b from public.cells where game_id = p_game;
   old := b;
@@ -152,9 +208,16 @@ begin
 
   winner_n := case when public.connected(b, me) then me
                    when public.connected(b, 3 - me) then 3 - me end;
+  -- si ningú ha connectat però el rival s'ha quedat sense temps per la resta, guanya qui mou
+  by_time := winner_n is null and rival_out;
+  if by_time then winner_n := me; end if;
 
   update public.games set
     seq = g.seq + 1,
+    clock1 = case me when 1 then mine else rival end,
+    clock2 = case me when 2 then mine else rival end,
+    turn_started = clock_timestamp(),
+    timeout = by_time,
     status = case when winner_n is not null or 0 <> all(b) then 'finished' else status end,
     winner = case winner_n when 1 then g.player1 when 2 then g.player2 end
   where id = p_game
@@ -164,11 +227,13 @@ begin
     update public.profiles set wins = wins + 1 where id = g.winner;
   end if;
 
-  msg := jsonb_build_object('seq', g.seq, 'cells', changes, 'status', g.status, 'winner', g.winner);
+  msg := jsonb_build_object('seq', g.seq, 'cells', changes, 'status', g.status, 'winner', g.winner,
+                            'clock1', g.clock1, 'clock2', g.clock2, 'timeout', g.timeout);
   perform realtime.send(msg, 'move', 'game:' || p_game, false);
   return msg;
 end $$;
 
 -- només els usuaris registrats poden cridar les funcions
 revoke execute on all functions in schema public from public, anon;
-grant execute on function public.create_game(), public.join_game(uuid), public.make_move(uuid, int) to authenticated;
+grant execute on function public.create_game(), public.join_game(uuid), public.make_move(uuid, int),
+  public.claim_timeout(uuid), public.clock_elapsed(uuid) to authenticated;

@@ -6,6 +6,14 @@ const state = fromServer({ seq: 2, status: 'playing', winner: null }, [{ idx: 10
 
 describe('sincronització', () => {
   it('construïx el tauler', () => expect(state.board[1][1]).toBe(1));
+  it('guarda els rellotges i el temps que porta el torn', () => {
+    const loaded = fromServer({ seq: 0, clock1: 60000, clock2: 59000, timeout: false }, [], 1500);
+    expect(loaded).toMatchObject({ clock1: 60000, clock2: 59000, timeout: false, elapsed: 1500 });
+  });
+  it('una jugada porta els rellotges nous i reinicia el torn', () => {
+    const next = applyMove({ ...state, elapsed: 900 }, { seq: 3, cells: null, clock1: 1, clock2: 2, timeout: true });
+    expect(next).toMatchObject({ clock1: 1, clock2: 2, timeout: true, elapsed: 0 });
+  });
   it('aplica la jugada següent', () => {
     const next = applyMove(state, { seq: 3, cells: [[80, 2]], status: 'playing', winner: null });
     expect(next.board[8][8]).toBe(2);

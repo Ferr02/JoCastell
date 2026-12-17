@@ -197,6 +197,27 @@ ol li b { color: var(--gold); }
 .board.me2 .arrow:not(:disabled):hover { color: #fff; background: rgba(255, 107, 107, .3); border-color: var(--red); }
 .arrow:disabled { opacity: .2; cursor: default; }
 
+/* ===== Rellotges ===== */
+.clocks { display: flex; justify-content: center; gap: 12px; margin-bottom: 16px; }
+.clock {
+  display: flex; flex-direction: column; align-items: center;
+  min-width: 130px; padding: 8px 18px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  opacity: .55;
+  transition: opacity .2s, border-color .2s, box-shadow .2s;
+}
+.clock .who { font-size: .8rem; color: var(--muted); max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.clock .time { font-size: 1.6rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.clock.c1 .time { color: var(--blue); }
+.clock.c2 .time { color: var(--red); }
+.clock.running { opacity: 1; }
+.clock.c1.running { border-color: var(--blue); box-shadow: 0 0 18px rgba(77, 171, 247, .3); }
+.clock.c2.running { border-color: var(--red); box-shadow: 0 0 18px rgba(255, 107, 107, .3); }
+.clock.low .time { color: #fff; }
+.clock.low.running { background: rgba(224, 49, 49, .35); animation: pulse .5s ease infinite; }
+
 /* ===== Camí guanyador: s'encén casella a casella de baix a dalt ===== */
 .board.finished .troop { opacity: .35; transition: opacity .6s; }
 .cell.path {

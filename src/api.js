@@ -42,6 +42,8 @@ export function createApi({ url, key, fetch, storage }) {
     createGame: () => rpc('create_game'),
     joinGame: id => rpc('join_game', { p_game: id }),
     makeMove: (id, entry) => rpc('make_move', { p_game: id, p_entry: entry }),
+    claimTimeout: id => rpc('claim_timeout', { p_game: id }),
+    elapsed: id => rpc('clock_elapsed', { p_game: id }),
 
     waitingGames: () => request('/rest/v1/games?status=eq.waiting&select=id,player1,profiles!player1(username)&order=created_at'),
     ranking: () => request('/rest/v1/profiles?select=username,wins&order=wins.desc&limit=10'),

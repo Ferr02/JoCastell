@@ -20,8 +20,8 @@ GitHub ──push──▶ Vercel ──serveix la web──▶ Navegador
 3. En *Project Settings → API* copia l'URL del projecte i la clau *publishable*. És pública a propòsit:
    la seguretat la fan els permisos de la base de dades, no la clau.
 
-Si la base de dades es va crear abans dels torns, executa `schema.sql` des de
-`create or replace function public.make_move` fins al final i després `supabase/migrations_torns.sql`.
+Si la base de dades es va crear abans del rellotge, executa `supabase/migrations_rellotge.sql` i després
+`schema.sql` des de `-- ===== CREAR I UNIR-SE =====` fins al final (totes les funcions són `create or replace`).
 
 ## Posada en marxa en local
 1. `npm install`
@@ -42,6 +42,10 @@ Si la base de dades es va crear abans dels torns, executa `schema.sql` des de
 - Si l'entrada està lliure, la bola llisca fins a la vora o una altra bola. Si està ocupada, espenta el bloc.
 - Guanya qui connecta la fila de baix amb la de dalt, sense diagonals. Si connecten els dos alhora, guanya qui ha mogut.
   En acabar, es marca el camí guanyador.
+- Rellotge com en escacs: 1 minut per jugador i +1 s per cada jugada. Si tardes menys d'1 s,
+  al rival se li resta la diferència. Qui es queda sense temps perd per temps.
+  En línia, el temps el compta el servidor (`clock1`, `clock2` i `turn_started` en `games`);
+  el client només el mostra i, quan arriba a zero, crida `claim_timeout` perquè el servidor ho comprove.
 
 ## Contra la màquina
 Des de l'inici, «Contra la màquina» obri una partida que passa tota en el navegador, sense Supabase
@@ -53,7 +57,7 @@ Des de l'inici, «Contra la màquina» obri una partida que passa tota en el nav
 
 ## Base de dades (`supabase/schema.sql`)
 - `profiles`: nom i victòries.
-- `games`: jugadors, estat, guanyador i número de jugada (`seq`). El torn és `seq % 2 + 1`.
+- `games`: jugadors, estat, guanyador, número de jugada (`seq`, el torn és `seq % 2 + 1`) i rellotges (`clock1`, `clock2`, `turn_started`, `timeout`).
 - `cells`: una fila per casella (`game_id`, `idx` = fila*9+columna, `owner`). Cada jugada només modifica les que canvien.
 
 Els clients només poden llegir. Les jugades passen per `make_move`, que bloqueja la partida,

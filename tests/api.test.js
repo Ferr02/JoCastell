@@ -54,6 +54,13 @@ describe('partides', () => {
     expect(options.headers.Authorization).toBe('Bearer abc');
     expect(JSON.parse(options.body)).toEqual({ p_game: 'id1', p_entry: 4 });
   });
+  it('rellotge: reclama el temps i demana el que porta el torn', async () => {
+    const { api, fetch } = setup(reply({ timeout: true }), reply(1500));
+    expect(await api.claimTimeout('id1')).toEqual({ timeout: true });
+    expect(await api.elapsed('id1')).toBe(1500);
+    expect(fetch.mock.calls[0][0]).toContain('/rpc/claim_timeout');
+    expect(fetch.mock.calls[1][0]).toContain('/rpc/clock_elapsed');
+  });
   it('llig llistes, partida i caselles', async () => {
     const { api } = setup(reply([1]), reply([2]), reply([{ id: 'a' }]), reply([]), reply([3]));
     expect(await api.waitingGames()).toEqual([1]);
