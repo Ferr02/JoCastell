@@ -4,12 +4,13 @@ import { fromServer, applyMove } from '../sync.js';
 
 export function gameView({ root, api, go, listen, id }) {
   const me = api.session().user.id;
-  const title = h('h2');
-  const message = h('p');
+  const title = h('h2', { className: 'title' });
+  const message = h('p', { className: 'status' });
   const grid = h('div', { className: 'board' });
-  const back = h('button', {}, '← Inici');
+  const back = h('button', { className: 'ghost' }, '← Inici');
   back.onclick = () => go('#/');
-  root.append(back, title, message, grid);
+  root.className = 'game';
+  root.append(h('header', { className: 'bar' }, back, title), message, h('div', { className: 'frame' }, grid));
 
   // sending: ja hem enviat una jugada i esperem la resposta (evita el doble clic)
   let state, player = 0, sending = false;
@@ -35,10 +36,16 @@ export function gameView({ root, api, go, listen, id }) {
     for (const { cell, r, c } of cells) {
       const owner = state.board[r][c];
       cell.className = 'cell' + (r === SIZE - 1 ? ' home1' : '') + (r === 0 ? ' home2' : '');
+      // només es redibuixen les caselles que canvien, perquè l'animació d'entrada no es repetisca
+      if (cell.dataset.owner === String(owner)) continue;
+      cell.dataset.owner = owner;
       cell.replaceChildren(...(owner ? [h('div', { className: `troop p${owner}` })] : []));
     }
     const myTurn = state.status === 'playing' && player && turnOf(state.seq) === player;
     const playing = myTurn && !sending;
+    grid.className = `board me${player}` + (playing ? ' active' : '');
+    message.className = 'status' + (state.status === 'playing' ? ` turn${turnOf(state.seq)}` : '')
+      + (state.status === 'finished' ? (state.winner === me ? ' win' : ' lose') : '');
     for (const { arrow, entry } of arrows) arrow.disabled = !playing || !launch(state.board, entry, player);
     if (state.status === 'playing' && player) message.textContent = myTurn ? 'Et toca!' : 'Torn del contrincant...';
     else if (state.status === 'playing') message.textContent = `Torn del ${turnOf(state.seq) === 1 ? 'blau' : 'roig'}.`;
