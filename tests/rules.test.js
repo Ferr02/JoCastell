@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createBoard, entryToMove, launch, isConnected, winnerOf, turnOf } from '../src/rules.js';
+import { createBoard, entryToMove, launch, isConnected, winningPath, winnerOf, turnOf } from '../src/rules.js';
 
 describe('llançaments', () => {
   it('té les quatre vores', () => {
@@ -58,5 +58,19 @@ describe('victòria', () => {
 describe('torns', () => {
   it('comença el blau i van alternant', () => {
     expect([0, 1, 2, 3].map(turnOf)).toEqual([1, 2, 1, 2]);
+  });
+});
+
+describe('camí guanyador', () => {
+  it('va de baix a dalt per la cadena més curta, sense branques', () => {
+    const board = createBoard();
+    // columna 2 de baix fins a la fila 4, gira a la columna 3 i puja fins a dalt
+    for (let r = 4; r < 9; r++) board[r][2] = 1;
+    for (let r = 0; r <= 4; r++) board[r][3] = 1;
+    board[6][1] = 1;   // branca que no forma part del camí
+    expect(winningPath(board, 1)).toEqual([74, 65, 56, 47, 38, 39, 30, 21, 12, 3]);
+  });
+  it('no n\'hi ha si no connecta', () => {
+    expect(winningPath(createBoard(), 2)).toBeNull();
   });
 });

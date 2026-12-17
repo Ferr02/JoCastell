@@ -41,6 +41,15 @@ Si la base de dades es va crear abans dels torns, executa `schema.sql` des de
 - Es juga per torns: comença el blau i després van alternant. Cada torn es llança una bola per qualsevol vora.
 - Si l'entrada està lliure, la bola llisca fins a la vora o una altra bola. Si està ocupada, espenta el bloc.
 - Guanya qui connecta la fila de baix amb la de dalt, sense diagonals. Si connecten els dos alhora, guanya qui ha mogut.
+  En acabar, es marca el camí guanyador.
+
+## Contra la màquina
+Des de l'inici, «Contra la màquina» obri una partida que passa tota en el navegador, sense Supabase
+(no compta per al rànquing). Tu eres el blau i comences. La màquina (`src/ai.js`) prova totes les jugades:
+1. Si alguna la fa guanyar, la juga.
+2. Descarta les que farien guanyar el rival o el deixarien guanyar en la jugada següent.
+3. De la resta, tria la que deixa el rival més lluny de connectar i ella més a prop.
+   La distància és el mínim de boles que falten, calculat amb un BFS 0-1.
 
 ## Base de dades (`supabase/schema.sql`)
 - `profiles`: nom i victòries.
@@ -51,5 +60,5 @@ Els clients només poden llegir. Les jugades passen per `make_move`, que bloquej
 valida i envia les caselles canviades per Realtime.
 
 ## Tests
-Vitest cobrix al 100% les regles, la comunicació (`fetch` i `WebSocket` simulats), la sincronització i les rutes.
+Vitest cobrix al 100% les regles, la màquina, la comunicació (`fetch` i `WebSocket` simulats), la sincronització i les rutes.
 La interfície no es testa. El SQL no entra en la cobertura de Vitest.

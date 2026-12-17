@@ -143,6 +143,8 @@ ol li b { color: var(--gold); }
 .status.turn2 { background: rgba(255, 107, 107, .15); border-color: var(--red); }
 .status.win { font-size: 1.3rem; background: rgba(255, 212, 59, .15); border-color: var(--gold); animation: pulse 1.2s ease infinite; }
 .status.lose { opacity: .8; }
+.game .frame + div { margin-top: 18px; }
+[hidden] { display: none !important; }
 
 .frame {
   display: table;
@@ -195,7 +197,22 @@ ol li b { color: var(--gold); }
 .board.me2 .arrow:not(:disabled):hover { color: #fff; background: rgba(255, 107, 107, .3); border-color: var(--red); }
 .arrow:disabled { opacity: .2; cursor: default; }
 
+/* ===== Camí guanyador: s'encén casella a casella de baix a dalt ===== */
+.board.finished .troop { opacity: .35; transition: opacity .6s; }
+.cell.path {
+  animation: path-on .4s ease both;
+  animation-delay: calc(var(--step) * 90ms);
+}
+.board.finished .cell.path .troop {
+  opacity: 1;
+  animation: path-troop .4s ease both, glow 1.6s ease-in-out infinite;
+  animation-delay: calc(var(--step) * 90ms), calc(var(--step) * 90ms + .4s);
+}
+
 /* ===== Animacions ===== */
+@keyframes path-on { to { background: rgba(255, 212, 59, .22); box-shadow: inset 0 0 0 2px var(--gold), 0 0 14px rgba(255, 212, 59, .45); } }
+@keyframes path-troop { 50% { transform: scale(1.25); } }
+@keyframes glow { 50% { filter: brightness(1.3) drop-shadow(0 0 6px var(--gold)); } }
 @keyframes fade-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes drop { from { transform: scale(.2); opacity: 0; } }
 @keyframes pulse { 50% { transform: scale(1.05); } }

@@ -1,52 +1,28 @@
 import { h } from '../dom.js';
-import { SIZE, launch, turnOf } from '../rules.js';
+import { turnOf } from '../rules.js';
 import { fromServer, applyMove } from '../sync.js';
+import { boardView } from './board.js';
 
 export function gameView({ root, api, go, listen, id }) {
   const me = api.session().user.id;
   const title = h('h2', { className: 'title' });
   const message = h('p', { className: 'status' });
-  const grid = h('div', { className: 'board' });
   const back = h('button', { className: 'ghost' }, '← Inici');
   back.onclick = () => go('#/');
   root.className = 'game';
-  root.append(h('header', { className: 'bar' }, back, title), message, h('div', { className: 'frame' }, grid));
+  const board = boardView(entry => move(entry));
+  root.append(h('header', { className: 'bar' }, back, title), message, board.element);
 
   // sending: ja hem enviat una jugada i esperem la resposta (evita el doble clic)
-  let state, player = 0, sending = false;
-
-  // graella d'11x11: el tauler i una vora de fletxes, numerades com en rules.js
-  const cells = [], arrows = [];
-  for (let y = 0; y < SIZE + 2; y++) for (let x = 0; x < SIZE + 2; x++) {
-    const edgeY = y === 0 || y === SIZE + 1, edgeX = x === 0 || x === SIZE + 1;
-    if (edgeY === edgeX) {
-      const cell = h('div', { className: edgeY ? '' : 'cell' });
-      if (!edgeY) cells.push({ cell, r: y - 1, c: x - 1 });
-      grid.append(cell);
-      continue;
-    }
-    const entry = edgeY ? (y === 0 ? 0 : SIZE) + x - 1 : (x === 0 ? 2 : 3) * SIZE + y - 1;
-    const arrow = h('button', { className: 'arrow', disabled: true }, edgeY ? (y === 0 ? '▼' : '▲') : (x === 0 ? '▶' : '◀'));
-    arrow.onclick = () => move(entry);
-    arrows.push({ arrow, entry });
-    grid.append(arrow);
-  }
+  let state, player = 0, sending = false, player1 = null;
 
   function render() {
-    for (const { cell, r, c } of cells) {
-      const owner = state.board[r][c];
-      cell.className = 'cell' + (r === SIZE - 1 ? ' home1' : '') + (r === 0 ? ' home2' : '');
-      // només es redibuixen les caselles que canvien, perquè l'animació d'entrada no es repetisca
-      if (cell.dataset.owner === String(owner)) continue;
-      cell.dataset.owner = owner;
-      cell.replaceChildren(...(owner ? [h('div', { className: `troop p${owner}` })] : []));
-    }
     const myTurn = state.status === 'playing' && player && turnOf(state.seq) === player;
     const playing = myTurn && !sending;
-    grid.className = `board me${player}` + (playing ? ' active' : '');
+    const winner = state.winner && (state.winner === player1 ? 1 : 2);
+    board.render({ board: state.board, player, playing, winner });
     message.className = 'status' + (state.status === 'playing' ? ` turn${turnOf(state.seq)}` : '')
       + (state.status === 'finished' ? (state.winner === me ? ' win' : ' lose') : '');
-    for (const { arrow, entry } of arrows) arrow.disabled = !playing || !launch(state.board, entry, player);
     if (state.status === 'playing' && player) message.textContent = myTurn ? 'Et toca!' : 'Torn del contrincant...';
     else if (state.status === 'playing') message.textContent = `Torn del ${turnOf(state.seq) === 1 ? 'blau' : 'roig'}.`;
     else if (state.status === 'waiting') message.textContent = 'Esperant contrincant...';
@@ -58,6 +34,7 @@ export function gameView({ root, api, go, listen, id }) {
   async function load() {
     const [game, rows] = await Promise.all([api.game(id), api.cells(id)]);
     if (!game) throw new Error('Esta partida no existix.');
+    player1 = game.player1;
     player = game.player1 === me ? 1 : game.player2 === me ? 2 : 0;
     const color = player === 1 ? 'blau (baix)' : player === 2 ? 'roig (dalt)' : 'espectador';
     title.textContent = `${game.p1.username} contra ${game.p2?.username ?? '?'} · Eres ${color}`;

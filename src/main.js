@@ -5,6 +5,7 @@ import { parseRoute } from './router.js';
 import { loginView } from './views/login.js';
 import { homeView } from './views/home.js';
 import { gameView } from './views/game.js';
+import { botView } from './views/bot.js';
 
 const config = { url: import.meta.env.VITE_SUPABASE_URL, key: import.meta.env.VITE_SUPABASE_KEY };
 const api = createApi({
@@ -12,7 +13,7 @@ const api = createApi({
   fetch: window.fetch.bind(window),
   storage: window.sessionStorage,      // una sessió per pestanya: pots provar dos jugadors
 });
-const views = { login: loginView, home: homeView, game: gameView };
+const views = { login: loginView, home: homeView, game: gameView, bot: botView };
 let unsubscribe = null;
 
 const listen = (topic, onEvent, onReady) => {

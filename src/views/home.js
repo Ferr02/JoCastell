@@ -29,12 +29,14 @@ export function homeView({ root, api, go, listen }) {
     try { go(`#/partida/${await api.createGame()}`); }
     catch (error) { fail(error); }
   };
+  const bot = h('button', {}, '🤖 Contra la màquina');
+  bot.onclick = () => go('#/maquina');
   const out = h('button', { className: 'ghost' }, 'Eixir');
   out.onclick = () => { api.signOut(); go('#/login'); };
 
   root.append(
     h('header', { className: 'bar' }, h('h1', { className: 'logo' }, 'Connexió'), out),
-    create, message,
+    create, bot, message,
     h('div', { className: 'columns' },
       h('section', { className: 'card' }, h('h2', {}, 'Partides esperant'), games),
       h('section', { className: 'card' }, h('h2', {}, 'Rànquing'), ranking)));

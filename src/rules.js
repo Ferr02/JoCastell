@@ -32,22 +32,31 @@ export function launch(board, entry, player) {
   return next;
 }
 
-// Hi ha cadena (sense diagonals) de la fila de baix a la de dalt?
-export function isConnected(board, player) {
+// Cadena més curta (sense diagonals) de la fila de baix a la de dalt, o null si no n'hi ha.
+// Recorregut en amplada (BFS): es guarda de quina casella venim per a refer el camí.
+// Retorna els índexs (fila*9+columna) des de baix fins a dalt.
+export function winningPath(board, player) {
   const queue = [];
-  const seen = new Set();
-  const visit = (r, c) => {
-    if (board[r]?.[c] !== player || seen.has(r * SIZE + c)) return;
-    seen.add(r * SIZE + c);
+  const from = new Map();
+  const visit = (r, c, prev) => {
+    if (board[r]?.[c] !== player || from.has(r * SIZE + c)) return;
+    from.set(r * SIZE + c, prev);
     queue.push([r, c]);
   };
-  for (let c = 0; c < SIZE; c++) visit(SIZE - 1, c);
+  for (let c = 0; c < SIZE; c++) visit(SIZE - 1, c, null);
   for (const [r, c] of queue) {
-    if (r === 0) return true;
-    visit(r - 1, c); visit(r + 1, c); visit(r, c - 1); visit(r, c + 1);
+    const k = r * SIZE + c;
+    if (r === 0) {
+      const path = [];
+      for (let i = k; i !== null; i = from.get(i)) path.unshift(i);
+      return path;
+    }
+    visit(r - 1, c, k); visit(r + 1, c, k); visit(r, c - 1, k); visit(r, c + 1, k);
   }
-  return false;
+  return null;
 }
+
+export const isConnected = (board, player) => winningPath(board, player) !== null;
 
 // Torns alterns: el blau (1) fa les jugades parelles i el roig (2) les senars
 export const turnOf = seq => (seq % 2) + 1;

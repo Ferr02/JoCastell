@@ -25,5 +25,6 @@ describe('rutes', () => {
   it('distingix inici i partida', () => {
     expect(parseRoute('', true)).toEqual({ view: 'home' });
     expect(parseRoute('#/partida/ab-12', true)).toEqual({ view: 'game', id: 'ab-12' });
+    expect(parseRoute('#/maquina', true)).toEqual({ view: 'bot' });
   });
 });
